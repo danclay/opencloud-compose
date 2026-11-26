@@ -1,0 +1,59 @@
+---
+services:
+  dex:
+    image: ghcr.io/dexidp/dex:${DEX_DOCKER_TAG:-latest}
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    restart: unless-stopped
+    networks:
+      opencloud-net:
+    # ports:
+    #   - "0.0.0.0:5556:5556"
+    environment:
+      CF_TEAM_NAME: ${CF_TEAM_NAME}
+      CF_OIDC_CLIENT_ID: ${CF_OIDC_CLIENT_ID}
+      CF_OIDC_CLIENT_SECRET: ${CF_OIDC_CLIENT_SECRET}
+      DEX_DOMAIN: ${DEX_DOMAIN}
+      OC_DOMAIN: ${OC_DOMAIN}
+    volumes:
+      - ./config/dex-cf-zt/config.yaml:/etc/dex/config.yaml:ro
+
+  opencloud:
+    depends_on:
+      - dex
+    environment:
+      # Point OpenCloud & CSP rules (IDP_DOMAIN) to Dex
+      IDP_DOMAIN: ${DEX_DOMAIN}
+      OC_OIDC_ISSUER: https://${DEX_DOMAIN}
+      WEB_OIDC_METADATA_URL: https://${DEX_DOMAIN}/.well-known/openid-configuration
+      OC_OIDC_CLIENT_ID: web
+      OC_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      PROXY_OIDC_REWRITE_WELLKNOWN: "true"
+
+      # Verify Dex JWT access tokens AND fetch profile/email claims from Dex /userinfo
+      PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD: jwt
+      PROXY_OIDC_USERINFO_ENABLED: "true"
+      PROXY_OIDC_AUDIENCES: "web,OpenCloudDesktop,OpenCloudAndroid,OpenCloudIOS"
+
+      # Webfinger client IDs matching Dex's staticClients
+      WEBFINGER_WEB_OIDC_CLIENT_ID: web
+      WEBFINGER_WEB_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      WEBFINGER_DESKTOP_OIDC_CLIENT_ID: OpenCloudDesktop
+      WEBFINGER_DESKTOP_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      WEBFINGER_ANDROID_OIDC_CLIENT_ID: OpenCloudAndroid
+      WEBFINGER_ANDROID_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      WEBFINGER_IOS_OIDC_CLIENT_ID: OpenCloudIOS
+      WEBFINGER_IOS_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+
+      # Autoprovisioning into local ldap-server using /userinfo email & preferred_username
+      PROXY_AUTOPROVISION_ACCOUNTS: "true"
+      PROXY_USER_OIDC_CLAIM: preferred_username
+      PROXY_USER_CS3_CLAIM: username
+      PROXY_AUTOPROVISION_CLAIM_USERNAME: preferred_username
+      PROXY_AUTOPROVISION_CLAIM_EMAIL: email
+      PROXY_AUTOPROVISION_CLAIM_DISPLAYNAME: name
+      GRAPH_USERNAME_MATCH: none
+
+      # Store and assign roles in local ldap-server
+      PROXY_ROLE_ASSIGNMENT_DRIVER: default
+      GRAPH_ASSIGN_DEFAULT_USER_ROLE: "true"
+      WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: ${IDP_ACCOUNT_URL}

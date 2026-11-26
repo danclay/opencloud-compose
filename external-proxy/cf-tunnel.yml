@@ -1,0 +1,14 @@
+---
+services:
+  cf-tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: ${RESTART:-always}
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    sysctls:
+      - net.ipv4.tcp_keepalive_time=30
+      - net.ipv4.tcp_keepalive_intvl=10
+      - net.ipv4.tcp_keepalive_probes=3
+    networks:
+      opencloud-net:

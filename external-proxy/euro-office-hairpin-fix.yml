@@ -1,0 +1,5 @@
+---
+services:
+  opencloud:
+    extra_hosts:
+      - "${EURO_OFFICE_DOMAIN}:${UPSTREAM_PROXY_IP}"
